@@ -496,6 +496,7 @@
                 <option value="4p">4P</option>
                 <option value="glass">glass</option>
                 <option value="wifi_prova">wifi+prova</option>
+                <option value="wifi_bb">wifi bb</option>
               </select>
             </div>
             <div class="field">
@@ -580,6 +581,7 @@
                 <option value="4p">4P</option>
                 <option value="glass">glass</option>
                 <option value="wifi_prova">wifi+prova</option>
+                <option value="wifi_bb">wifi bb</option>
               </select>
             </div>
             <div class="field">
@@ -635,6 +637,7 @@
                 <option value="4p">4P</option>
                 <option value="glass">glass</option>
                 <option value="wifi_prova">wifi+prova</option>
+                <option value="wifi_bb">wifi bb</option>
               </select>
             </div>
             <div class="field">
@@ -737,8 +740,8 @@
       auth: { persistSession: true, autoRefreshToken: true, storage: localStorage }
     });
 
-    const SCORE_MAP = { wifi:1, tv:2, "3p":3, "4p":3, glass:2, wifi_prova:1.5 };
-    const TYPE_LABEL = { wifi:"wifi", tv:"tv", "3p":"3P", "4p":"4P", glass:"glass", wifi_prova:"wifi+prova" };
+    const SCORE_MAP = { wifi:1, tv:2, "3p":3, "4p":3, glass:2, wifi_prova:1.5, wifi_bb:1 };
+    const TYPE_LABEL = { wifi:"wifi", tv:"tv", "3p":"3P", "4p":"4P", glass:"glass", wifi_prova:"wifi+prova", wifi_bb:"wifi bb" };
     const STATE_LABEL = {
       attivo:"attivo", tv_attivo:"tv attivo", wifi_attivo:"wifi attivo",
       in_attivazione:"in attivazione", washing:"washing", ko:"ko",
