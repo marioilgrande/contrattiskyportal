@@ -1,4 +1,4 @@
-const CACHE = 'sky-contratti-v3';
+const CACHE = 'sky-contratti-v4';
 const SHELL = [
   './',
   './index.html',

@@ -19,7 +19,10 @@
   <!-- sfondo pieno: lo arrotonda il telefono -->
   <rect width="512" height="512" fill="url(#bg)"/>
 
-  <!-- foglio del contratto, tenuto nella zona sicura centrale -->
+  <!-- logo Sky in alto: aggiunto sopra come immagine (sky-logo.png) -->
+  <!-- foglio del contratto e bollino, rimpiccioliti sotto al logo, dentro la zona sicura centrale -->
+  <g transform="translate(62 129) scale(0.72)">
+    <!-- foglio del contratto, tenuto nella zona sicura centrale -->
   <g transform="rotate(-6 236 250)">
     <path d="M150 112 h138 l58 58 v196 a18 18 0 0 1 -18 18 h-178 a18 18 0 0 1 -18 -18 v-236 a18 18 0 0 1 18 -18 z"
           fill="url(#paper)"/>
@@ -38,4 +41,5 @@
   <circle cx="338" cy="340" r="66" fill="url(#sky)"/>
   <path d="M306 342 l22 22 l42 -46" fill="none" stroke="#ffffff" stroke-width="18"
         stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
 </svg>
