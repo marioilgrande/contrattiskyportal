@@ -399,6 +399,10 @@
             <label>Report PDF automatico</label>
             <button class="btn btn-primary" type="button" id="btnMonthReports" style="width:100%">📅 Report mese (1 PDF per negozio)</button>
           </div>
+          <div class="field wide">
+            <label>Email ai negozi (Mario Mail)</label>
+            <button class="btn btn-ghost" type="button" id="btnAvzSky" style="width:100%">📨 Invia avanzamento SKY</button>
+          </div>
           <div class="field full">
             <div class="kpiRow">
               <div class="kpi">
@@ -609,6 +613,21 @@
       <div class="modalFoot">
         <button class="btn btn-ghost" type="button" id="btnResetAdd">Reset</button>
         <button class="btn btn-primary" type="button" id="btnSaveAdd">Salva contratto</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL AVANZAMENTO SKY (anteprima e invio via Mario Mail) -->
+  <div class="modalBackdrop" id="avzBackdrop">
+    <div class="modal" role="dialog" aria-modal="true">
+      <div class="modalHead">
+        <strong id="avzTitle">📨 Avanzamento SKY</strong>
+        <button class="btn btn-ghost" type="button" id="btnCloseAvz">Chiudi</button>
+      </div>
+      <div class="modalBody" id="avzBody"><p class="muted">Carico l’anteprima…</p></div>
+      <div class="modalFoot">
+        <label style="display:flex;gap:8px;align-items:center;margin-right:auto;font-size:13px" id="avzPrimiBox" hidden><input type="checkbox" id="avzPrimi"> Confermo anche i primi invii</label>
+        <button class="btn btn-primary" type="button" id="btnAvzInvia" disabled>Invia</button>
       </div>
     </div>
   </div>
@@ -2151,6 +2170,62 @@
     mergeTo.addEventListener("change", updateMergePreview);
     btnDoMerge.addEventListener("click", doMerge);
     el("btnMonthReports").addEventListener("click", generateMonthReports);
+
+    /* ===== Invia avanzamento SKY: anteprima e invio tramite Mario Mail =====
+       I contratti li legge Mario Mail da questo database con il tuo accesso (stesse regole):
+       qui si sceglie solo il mese e si conferma. Nessun PDF viene allegato. */
+    const MARIO_MAIL = "https://mario-mail-e2k.vercel.app";
+    const AVZ_ESITI = { variato:"Da inviare: dati cambiati", primo:"Primo invio (nessuno storico)", bloccato:"Bloccati: da sistemare in Mario Mail", invariato:"Saltati: nessun cambiamento" };
+    let avzUltima = null;
+    async function avzChiama(azione, corpo){
+      const { data: { session } } = await supabase.auth.getSession();
+      if(!session) throw new Error("Accedi di nuovo al portale");
+      const r = await fetch(`${MARIO_MAIL}/api/report?action=${azione}`, { method:"POST", headers:{ "Content-Type":"application/json", Authorization:`Bearer ${session.access_token}` }, body: JSON.stringify(corpo) });
+      const d = await r.json().catch(()=>({}));
+      if(!r.ok) throw new Error(d.error || `Errore ${r.status}`);
+      return d;
+    }
+    function avzMostra(d){
+      avzUltima = d;
+      const gruppi = ["variato","primo","bloccato","invariato"].map(k => [k, d.voci.filter(v => v.esito === k)]).filter(([,l]) => l.length);
+      const riga = v => `<div style="padding:8px 0;border-top:1px solid #eee"><b>${esc(v.negozio)}</b>${v.negozioMarioMail && v.negozioMarioMail !== v.negozio ? ` <span class="muted">→ ${esc(v.negozioMarioMail)}</span>` : ""}
+        <div class="muted" style="font-size:12.5px">${v.totale} pratiche · ${esc(Object.entries(v.conteggi).map(([s,n]) => `${STATE_LABEL[s]||s}: ${n}`).join(" · "))}</div>
+        ${v.a ? `<div style="font-size:12.5px">A: ${esc(v.a)} · CC: ${esc(v.cc)}</div>` : ""}
+        ${v.motivo ? `<div class="muted" style="font-size:12.5px">${esc(v.motivo)}</div>` : ""}
+        ${v.cambi.length ? `<ul style="margin:4px 0 0 18px;font-size:12.5px">${v.cambi.map(c => `<li>${esc(c)}</li>`).join("")}</ul>` : ""}</div>`;
+      el("avzBody").innerHTML = (d.attivo ? "" : `<p class="muted"><b>Invii spenti su Mario Mail:</b> puoi vedere l’anteprima, l’invio è disattivato finché non lo attivi.</p>`)
+        + `<p class="muted">Mese: <b>${esc(monthLabel(d.mese))}</b>. Ogni negozio riceve solo i suoi contratti all’indirizzo «Avanzamenti», con copia a Mario. Le modifiche alle sole note non fanno scattare l’invio.</p>`
+        + (gruppi.map(([k,l]) => `<h3 style="margin:14px 0 4px;font-size:14px">${AVZ_ESITI[k]} (${l.length})</h3>${l.map(riga).join("")}`).join("") || `<p class="muted">Nessun contratto in questo mese.</p>`);
+      const primi = d.voci.filter(v => v.esito === "primo").length, variati = d.voci.filter(v => v.esito === "variato").length;
+      el("avzPrimiBox").hidden = !primi;
+      el("avzPrimi").checked = false;
+      const aggiorna = () => { const n = variati + (el("avzPrimi").checked ? primi : 0); el("btnAvzInvia").disabled = !d.attivo || !n; el("btnAvzInvia").textContent = n ? `Invia a ${n} negozi` : "Niente da inviare"; };
+      el("avzPrimi").onchange = aggiorna; aggiorna();
+    }
+    async function avzApri(){
+      const mese = (mMonth.value || "").trim();
+      if(!/^\d{4}-\d{2}$/.test(mese)){ toast("Scegli un mese"); return; }
+      el("avzBody").innerHTML = `<p class="muted">Carico l’anteprima di ${esc(monthLabel(mese))}…</p>`;
+      el("btnAvzInvia").disabled = true; el("avzPrimiBox").hidden = true;
+      el("avzBackdrop").classList.add("show");
+      try{ avzMostra(await avzChiama("avz-sky-anteprima", { mese })); }
+      catch(e){ el("avzBody").innerHTML = `<p class="muted">${esc(e.message)}</p>`; }
+    }
+    async function avzInvia(){
+      const d = avzUltima; if(!d) return;
+      const primi = el("avzPrimi").checked;
+      if(!confirm(`Accodare in Mario Mail l’avanzamento SKY di ${monthLabel(d.mese)}?`)) return;
+      el("btnAvzInvia").disabled = true;
+      try{
+        const r = await avzChiama("avz-sky-invia", { mese: d.mese, firma: d.firma, confermaPrimi: primi });
+        const n = r.esiti.filter(x => x.esito === "accodata").length;
+        el("avzBody").innerHTML = `<p><b>${n} email accodate in Mario Mail.</b> Partono dalla coda entro pochi minuti; l’esito per negozio e per la copia a Mario è in Mario Mail → Impostazioni → Avanzamenti automatici.</p>`;
+        el("avzPrimiBox").hidden = true;
+      }catch(e){ toast(e.message, 4000); el("btnAvzInvia").disabled = false; }
+    }
+    el("btnAvzSky").addEventListener("click", avzApri);
+    el("btnAvzInvia").addEventListener("click", avzInvia);
+    el("btnCloseAvz").addEventListener("click", () => el("avzBackdrop").classList.remove("show"));
     btnExportBackup.addEventListener("click", exportBackup);
     btnImportBackup.addEventListener("click", ()=> backupFile.click());
     backupFile.addEventListener("change", (e)=> handleImportBackup(e.target.files?.[0]));
